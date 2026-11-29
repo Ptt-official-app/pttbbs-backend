@@ -57,5 +57,5 @@ jobs:
           cache-to: type=gha,mode=max
           tags: ${{ steps.meta.outputs.tags }}
           labels: ${{ steps.meta.outputs.labels }}
-          build-args:
-            - GO_PTTBBS_VERSION=${{ steps.go_pttbbs_version.outputs.version }}
+          build-args: |
+            GO_PTTBBS_VERSION=${{ steps.go_pttbbs_version.outputs.version }}
