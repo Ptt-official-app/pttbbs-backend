@@ -268,37 +268,3 @@ func dbcsToUtf8PerLineNextUtf8(contentDBCS string) (theUtf8 string) {
 
 	return contentDBCS[:size]
 }
-
-func dbcsToUtf8PurifyColor(contentDBCS string) (purifiedDBCS string) {
-	purified := make([]byte, 0, len(contentDBCS))
-	for idx := strings.Index(contentDBCS, "\x1b"); len(contentDBCS) > 0 && idx >= 0; idx = strings.Index(contentDBCS, "\x1b") {
-		if idx != 0 {
-			purified = append(purified, []byte(contentDBCS[:idx])...)
-			contentDBCS = contentDBCS[idx:]
-		}
-
-		if len(contentDBCS) < 3 || contentDBCS[1] != '[' {
-			contentDBCS = contentDBCS[1:]
-			continue
-		}
-
-		idxM := strings.Index(contentDBCS, "m")
-		if idxM == -1 { // unable to find "m"
-			contentDBCS = contentDBCS[2:]
-			continue
-		}
-
-		// skip to idxM (excluded)
-		contentDBCS = contentDBCS[idxM+1:]
-	}
-
-	if len(contentDBCS) > 0 {
-		purified = append(purified, []byte(contentDBCS)...)
-	}
-
-	if len(purified) == 0 {
-		return ""
-	}
-
-	return string(purified)
-}
