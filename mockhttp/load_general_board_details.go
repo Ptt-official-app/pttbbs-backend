@@ -7,6 +7,32 @@ import (
 )
 
 func LoadGeneralBoardDetails(params *api.LoadGeneralBoardDetailsParams) (ret *api.LoadGeneralBoardDetailsResult) {
+	// the page after "test3" is the last one, so callers following NextIdx terminate.
+	if params != nil && params.StartIdx == "test3" {
+		return &api.LoadGeneralBoardDetailsResult{
+			Boards: []*bbs.BoardDetail{
+				{
+					BBoardID:     "3_test3",
+					BrdAttr:      0,
+					Brdname:      "test3",
+					RealTitle:    []byte{0xb4, 0xfa, 0xb8, 0xd5, 0x33}, // 測試3
+					BoardClass:   []byte{0xb4, 0xfa, 0xb8, 0xd5},       // 測試
+					BoardType:    []byte{0xa1, 0xb7},                   //◎
+					BM:           []bbs.UUserID{},
+					LastPostTime: types.Time4(1234567891),
+					NUser:        102,
+					Total:        125,
+
+					Gid: 3,
+					Bid: 3,
+
+					IdxByName:  "test3",
+					IdxByClass: "tPq41Q@test3",
+				},
+			},
+		}
+	}
+
 	ret = &api.LoadGeneralBoardDetailsResult{
 		Boards: []*bbs.BoardDetail{
 			{

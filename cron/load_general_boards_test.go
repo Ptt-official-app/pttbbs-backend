@@ -7,6 +7,8 @@ import (
 	"github.com/Ptt-official-app/go-pttbbs/bbs"
 	"github.com/Ptt-official-app/go-pttbbs/testutil"
 	"github.com/Ptt-official-app/pttbbs-backend/schema"
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
 )
 
 func Test_loadGeneralBoards(t *testing.T) {
@@ -91,4 +93,22 @@ func Test_loadGeneralBoards(t *testing.T) {
 		})
 		wg.Wait()
 	}
+}
+
+func TestLoadGeneralBoards_storesBoardsOfEveryPage(t *testing.T) {
+	setupTest()
+	defer teardownTest()
+
+	err := LoadGeneralBoards()
+
+	require.NoError(t, err)
+	for _, boardID := range []bbs.BBoardID{"1_test1", "2_test2", "3_test3"} {
+		board, err := schema.GetBoardSummary(boardID)
+		require.NoError(t, err)
+		require.NotNil(t, board, boardID)
+	}
+	lastPageBoard, err := schema.GetBoardSummary("3_test3")
+	require.NoError(t, err)
+	assert.Equal(t, "測試3", lastPageBoard.Title)
+	assert.Equal(t, 102, lastPageBoard.NUser)
 }
