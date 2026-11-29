@@ -23,6 +23,8 @@ var (
 	API_PREFIX        = "/api" // api-prefix
 	REGISTER_USER_URL = "http://localhost:3457/api/account/register"
 	ZK_PREFIX         = "http://localhost:3458"
+
+	ZK_RESPONSE_HEADER_TIMEOUT_TS = 30 // seconds to wait for the ZK verifier to respond
 	EMAIL_URL         = "http://localhost:3457" // for email url
 
 	OIDC_OP_KEY             = "oidc-op-key"
@@ -113,6 +115,10 @@ var (
 	MAX_2FA_TOKEN            int64 = 1000000
 	MAX_2FA_TOKEN_STR_PROMPT       = "%06d"
 	MAX_2FA_ATTEMPT          int64 = 5 // max verification attempts per user within EXPIRE_ATTEMPT_LOGIN_EMAIL_TS
+
+	// max requests per client ip to the login / register apis within AUTH_RATE_LIMIT_WINDOW_TS_DURATION.
+	AUTH_RATE_LIMIT_PER_IP             int64 = 30
+	AUTH_RATE_LIMIT_WINDOW_TS_DURATION       = 5 * time.Minute
 
 	// big5
 	BIG5_TO_UTF8 = "types/uao250-b2u.big5.txt"

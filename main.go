@@ -41,7 +41,7 @@ func newGinEngine() (*gin.Engine, error) {
 	// same as gin.Default(), with metrics outside Recovery so that
 	// recovered panics are counted as 500.
 	router := gin.New()
-	router.Use(gin.Logger(), metrics.GinMiddleware(), gin.Recovery())
+	router.Use(gin.Logger(), metrics.GinMiddleware(), gin.Recovery(), securityHeaders)
 
 	proxies := make([]string, 0, len(types.TRUSTED_PROXIES))
 	for _, each := range types.TRUSTED_PROXIES {
@@ -55,6 +55,14 @@ func newGinEngine() (*gin.Engine, error) {
 	}
 
 	return router, nil
+}
+
+// securityHeaders keeps other sites from framing the pages (clickjacking on
+// login / register / password pages) and browsers from sniffing content types.
+func securityHeaders(c *gin.Context) {
+	c.Header("X-Content-Type-Options", "nosniff")
+	c.Header("X-Frame-Options", "SAMEORIGIN")
+	c.Header("Content-Security-Policy", "frame-ancestors 'self'")
 }
 
 func initGinAllGuest() (*gin.Engine, error) {
@@ -128,10 +136,10 @@ func initGinCore() (*gin.Engine, error) {
 
 	// register/login
 	router.POST(withPrefix(api.REGISTER_CLIENT_R), api.RegisterClientWrapper)
-	router.POST(withPrefix(api.ATTEMPT_REGISTER_USER_R), api.AttemptRegisterUserWrapper)
-	router.GET(withPrefix(api.REGISTER_USER_R), api.RegisterUserWrapper)
-	router.POST(withPrefix(api.ATTEMPT_LOGIN_R), api.AttemptLoginWrapper)
-	router.POST(withPrefix(api.LOGIN_R), api.LoginWrapper)
+	router.POST(withPrefix(api.ATTEMPT_REGISTER_USER_R), api.AuthRateLimitByIP, api.AttemptRegisterUserWrapper)
+	router.GET(withPrefix(api.REGISTER_USER_R), api.AuthRateLimitByIP, api.RegisterUserWrapper)
+	router.POST(withPrefix(api.ATTEMPT_LOGIN_R), api.AuthRateLimitByIP, api.AttemptLoginWrapper)
+	router.POST(withPrefix(api.LOGIN_R), api.AuthRateLimitByIP, api.LoginWrapper)
 	router.POST(withPrefix(api.LOGOUT_R), api.LogoutWrapper)
 	router.POST(withPrefix(api.REFRESH_R), api.RefreshWrapper)
 
