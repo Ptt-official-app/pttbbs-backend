@@ -41,3 +41,32 @@ func Test_loadPttWebBoardsGetIsOver18_cacheHitKeepsTimestamp(t *testing.T) {
 	assert.Equal(t, storedNanoTS, got.IsOver18UpdateNanoTS)
 	assert.Equal(t, now, got.UpdateNanoTS)
 }
+
+// The following two tests fetch a board index page and each take ~10s because of the intentional sleep after the fetch.
+func TestLoadPttWebBoardsGetIsOver18_detectsOver18RedirectScript(t *testing.T) {
+	setupTest()
+	defer teardownTest()
+
+	defer schema.Board_c.Drop()
+
+	startFakePttWeb(t, map[string]string{"/bbs/Gossiping/index.html": testPttWebOver18IndexHTML})
+
+	isOver18, _, err := loadPttWebBoardsGetIsOver18("Gossiping", types.NowNanoTS(), nil)
+
+	require.NoError(t, err)
+	assert.True(t, isOver18)
+}
+
+func TestLoadPttWebBoardsGetIsOver18_normalBoardIsNotOver18(t *testing.T) {
+	setupTest()
+	defer teardownTest()
+
+	defer schema.Board_c.Drop()
+
+	startFakePttWeb(t, map[string]string{"/bbs/Stock/index.html": testPttWebNormalIndexHTML})
+
+	isOver18, _, err := loadPttWebBoardsGetIsOver18("Stock", types.NowNanoTS(), nil)
+
+	require.NoError(t, err)
+	assert.False(t, isOver18)
+}
