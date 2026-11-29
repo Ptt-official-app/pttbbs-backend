@@ -37,7 +37,7 @@ func HTTPPost(url string, data any, result any) (statusCode int, err error) {
 		return parseResult(EditArticleDetail2(data.(*api.EditArticleParams)), result)
 	case "/board/10_WhoAmI/article/1VrooM22/comment":
 		return parseResult(CreateComment(data.(*api.CreateCommentParams)), result)
-	case "/board/10_WhoAmI/article/1Vo_N0CD": // M.1607202240.A.30D
+	case "/board/10_WhoAmI/article/1Vo_N0CD", "/board/WhoAmI/article/1Vo_N0CD": // M.1607202240.A.30D
 		return parseResult(GetArticleDetail4(data.(*api.GetArticleParams)), result)
 	case "/board/10_WhoAmI/article":
 		return parseResult(CreateArticle(data.(*api.CreateArticleParams)), result)
