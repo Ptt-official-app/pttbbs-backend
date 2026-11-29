@@ -24,9 +24,10 @@ func HTTPPost(url string, data any, result any) (statusCode int, err error) {
 		return parseResult(LoadGeneralBoardsByClass(data.(*api.LoadGeneralBoardsParams)), result)
 	case api.LOAD_HOT_BOARDS_R:
 		return parseResult(LoadHotBoards(), result)
-	case "/board/10_WhoAmI/article/1VtWRel9":
+	// WhoAmI 是 all-guest 模式下的 BBoardID（等於看板名稱）。
+	case "/board/10_WhoAmI/article/1VtWRel9", "/board/WhoAmI/article/1VtWRel9":
 		return parseResult(GetArticleDetail(data.(*api.GetArticleParams)), result)
-	case "/board/10_WhoAmI/article/1VrooM21":
+	case "/board/10_WhoAmI/article/1VrooM21", "/board/WhoAmI/article/1VrooM21":
 		return parseResult(GetArticleDetail2(data.(*api.GetArticleParams)), result)
 	case "/board/10_WhoAmI/article/1VrooM21/edit":
 		return parseResult(EditArticleDetail2(data.(*api.EditArticleParams)), result)

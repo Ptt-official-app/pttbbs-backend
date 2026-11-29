@@ -5,6 +5,8 @@ import (
 	"net/http/httptest"
 	"testing"
 
+	"github.com/Ptt-official-app/go-pttbbs/bbs"
+
 	"github.com/Ptt-official-app/pttbbs-backend/schema"
 	"github.com/Ptt-official-app/pttbbs-backend/types"
 	"github.com/stretchr/testify/assert"
@@ -58,4 +60,212 @@ func TestTryLoadPttWebPopularBoards_fetchFailureKeepsPopularBoards(t *testing.T)
 			assert.Len(t, got, 1)
 		})
 	}
+}
+
+// 以下 HTML 依 docs/examples/static/ptt_cc_websites 裡 pttweb 頁面的結構精簡而成。
+const (
+	testPttWebHotBoardsHTML = `<html><body><div class="b-list-container">
+<div class="b-ent"><a class="board" href="/bbs/Gossiping/index.html">
+	<div class="board-name">Gossiping</div>
+	<div class="board-nuser"><span class="hl f1">4140</span></div>
+	<div class="board-class">綜合</div>
+	<div class="board-title">◎[老八] 八卦文學獎</div>
+</a></div>
+<div class="b-ent"><a class="board" href="/bbs/C_Chat/index.html">
+	<div class="board-name">C_Chat</div>
+	<div class="board-nuser"><span class="hl">1192</span></div>
+	<div class="board-class">閒談</div>
+	<div class="board-title">◎如出一轍的女兒</div>
+</a></div>
+<div class="b-ent"><a class="board" href="/bbs/HatePolitics/index.html">
+	<div class="board-name">HatePolitics</div>
+	<div class="board-nuser"><span class="hl">900</span></div>
+	<div class="board-class">政治</div>
+	<div class="board-title">◎[黑特] 政治</div>
+</a></div>
+</div></body></html>`
+
+	// 分類頁面會列出同分類的其他看板，白名單只取指定的那一個。
+	testPttWebClass5HTML = `<html><body><div class="b-list-container">
+<div class="b-ent"><a class="board" href="/bbs/Gossiping/index.html">
+	<div class="board-name">Gossiping</div>
+	<div class="board-nuser"><span class="hl f1">4140</span></div>
+	<div class="board-class">綜合</div>
+	<div class="board-title">◎[老八] 八卦文學獎</div>
+</a></div>
+<div class="b-ent"><a class="board" href="/bbs/Baseball/index.html">
+	<div class="board-name">Baseball</div>
+	<div class="board-nuser"><span class="hl">800</span></div>
+	<div class="board-class">棒球</div>
+	<div class="board-title">◎[棒球] 野球</div>
+</a></div>
+<div class="b-ent"><a class="board" href="/bbs/Stock/index.html">
+	<div class="board-name">Stock</div>
+	<div class="board-nuser"><span class="hl">700</span></div>
+	<div class="board-class">學術</div>
+	<div class="board-title">◎[股票] 股票板</div>
+</a></div>
+</div></body></html>`
+
+	testPttWebOver18IndexHTML = `<html><head><script>
+(() => {
+    if (document.cookie.indexOf('over18=1') === -1) {
+	location = 'https://www.ptt.cc/ask/over18?from=' + encodeURIComponent(location.pathname);
+    }
+})();
+</script></head><body></body></html>`
+
+	testPttWebNormalIndexHTML = `<html><head><script>
+(() => { console.log('index'); })();
+</script></head><body></body></html>`
+)
+
+// startFakePttWeb 以固定頁面取代 pttweb，沒有列出的路徑回 404。
+func startFakePttWeb(t *testing.T, pages map[string]string) {
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		page, ok := pages[r.URL.Path]
+		if !ok {
+			http.NotFound(w, r)
+			return
+		}
+		_, _ = w.Write([]byte(page))
+	}))
+	t.Cleanup(server.Close)
+
+	origHotBoardURL, origBaseURL := types.PTTWEB_HOTBOARD_URL, types.PTTWEB_BASE_URL
+	types.PTTWEB_HOTBOARD_URL = server.URL + "/bbs/HotBoards.html"
+	types.PTTWEB_BASE_URL = server.URL
+	t.Cleanup(func() {
+		types.PTTWEB_HOTBOARD_URL, types.PTTWEB_BASE_URL = origHotBoardURL, origBaseURL
+	})
+}
+
+func useBrdnameLists(t *testing.T, whiteList map[string]int, blackList map[string]bool) {
+	origWhiteList, origBlackList := BRDNAME_WHITE_LIST_MAP.Load(), BRDNAME_BLACK_LIST_MAP.Load()
+	BRDNAME_WHITE_LIST_MAP.Store(&whiteList)
+	BRDNAME_BLACK_LIST_MAP.Store(&blackList)
+	t.Cleanup(func() {
+		BRDNAME_WHITE_LIST_MAP.Store(origWhiteList)
+		BRDNAME_BLACK_LIST_MAP.Store(origBlackList)
+	})
+}
+
+// seedKnownPttWebBoard 建立已經有 over18 快取與 Lemmy community 的看板，
+// 讓載入流程不必連到 pttweb 看板首頁（每次會刻意等 10 秒）與 Lemmy。
+func seedKnownPttWebBoard(t *testing.T, brdname string, isOver18 bool, lemmyID int, isPopular bool) {
+	nowNanoTS := types.NowNanoTS()
+	board := &schema.BoardSummary{
+		BBoardID:             bbs.BBoardID(brdname),
+		Brdname:              brdname,
+		IsPopular:            isPopular,
+		IsOver18:             isOver18,
+		IsOver18UpdateNanoTS: nowNanoTS,
+		LemmyID:              lemmyID,
+		LemmyUpdateNS:        nowNanoTS,
+		UpdateNanoTS:         nowNanoTS - 1000000000,
+	}
+	require.NoError(t, schema.UpdateBoardSummaries([]*schema.BoardSummary{board}, board.UpdateNanoTS))
+}
+
+func popularBrdnames(t *testing.T) []string {
+	boards, err := schema.GetPopularBoardSummaries()
+	require.NoError(t, err)
+	names := make([]string, len(boards))
+	for idx, each := range boards {
+		names[idx] = each.Brdname
+	}
+	return names
+}
+
+func TestTryLoadPttWebPopularBoards_storesParsedHotBoards(t *testing.T) {
+	setupTest()
+	defer teardownTest()
+
+	defer schema.Board_c.Drop()
+
+	startFakePttWeb(t, map[string]string{"/bbs/HotBoards.html": testPttWebHotBoardsHTML})
+	useBrdnameLists(t, map[string]int{}, map[string]bool{"HatePolitics": true})
+	seedKnownPttWebBoard(t, "Gossiping", true, 101, false)
+	seedKnownPttWebBoard(t, "C_Chat", false, 102, false)
+
+	boards, err := TryLoadPttWebPopularBoards(nil)
+
+	require.NoError(t, err)
+	require.Len(t, boards, 2)
+	gossiping, err := schema.GetBoardSummary("Gossiping")
+	require.NoError(t, err)
+	assert.Equal(t, "[老八] 八卦文學獎", gossiping.Title)
+	assert.Equal(t, "綜合", gossiping.Category)
+	assert.Equal(t, 4140, gossiping.NUser)
+	assert.True(t, gossiping.IsPopular)
+	assert.True(t, gossiping.IsOver18)
+	lemmyInfo, err := schema.GetBoardLemmyInfo("Gossiping")
+	require.NoError(t, err)
+	assert.Equal(t, 101, lemmyInfo.LemmyID)
+}
+
+func TestTryLoadPttWebPopularBoards_skipsBlackListedBoard(t *testing.T) {
+	setupTest()
+	defer teardownTest()
+
+	defer schema.Board_c.Drop()
+
+	startFakePttWeb(t, map[string]string{"/bbs/HotBoards.html": testPttWebHotBoardsHTML})
+	useBrdnameLists(t, map[string]int{}, map[string]bool{"HatePolitics": true})
+	seedKnownPttWebBoard(t, "Gossiping", true, 101, false)
+	seedKnownPttWebBoard(t, "C_Chat", false, 102, false)
+	seedKnownPttWebBoard(t, "HatePolitics", false, 103, false)
+
+	_, err := TryLoadPttWebPopularBoards(nil)
+
+	require.NoError(t, err)
+	assert.Equal(t, []string{"Gossiping", "C_Chat"}, popularBrdnames(t))
+}
+
+func TestTryLoadPttWebPopularBoards_unmarksBoardsNoLongerHot(t *testing.T) {
+	setupTest()
+	defer teardownTest()
+
+	defer schema.Board_c.Drop()
+
+	startFakePttWeb(t, map[string]string{"/bbs/HotBoards.html": testPttWebHotBoardsHTML})
+	useBrdnameLists(t, map[string]int{}, map[string]bool{"HatePolitics": true})
+	seedKnownPttWebBoard(t, "Gossiping", true, 101, false)
+	seedKnownPttWebBoard(t, "C_Chat", false, 102, false)
+	seedKnownPttWebBoard(t, "WasHot", false, 104, true)
+
+	_, err := TryLoadPttWebPopularBoards(nil)
+
+	require.NoError(t, err)
+	assert.NotContains(t, popularBrdnames(t), "WasHot")
+}
+
+func TestTryLoadPttWebPopularBoards_addsWhiteListedBoardFromClassPage(t *testing.T) {
+	setupTest()
+	defer teardownTest()
+
+	defer schema.Board_c.Drop()
+
+	startFakePttWeb(t, map[string]string{
+		"/bbs/HotBoards.html": testPttWebHotBoardsHTML,
+		"/cls/5":              testPttWebClass5HTML,
+	})
+	// Gossiping 同時是熱門看板與白名單看板，只應出現一次。
+	useBrdnameLists(t, map[string]int{"Stock": 5, "Gossiping": 5}, map[string]bool{"HatePolitics": true})
+	seedKnownPttWebBoard(t, "Gossiping", true, 101, false)
+	seedKnownPttWebBoard(t, "C_Chat", false, 102, false)
+	seedKnownPttWebBoard(t, "Stock", false, 105, false)
+
+	boards, err := TryLoadPttWebPopularBoards(nil)
+
+	require.NoError(t, err)
+	names := make([]string, len(boards))
+	for idx, each := range boards {
+		names[idx] = each.Brdname
+	}
+	assert.Equal(t, []string{"Gossiping", "C_Chat", "Stock"}, names)
+	assert.Equal(t, []string{"Gossiping", "C_Chat", "Stock"}, popularBrdnames(t))
+	stock, err := schema.GetBoardSummary("Stock")
+	require.NoError(t, err)
+	assert.Equal(t, "[股票] 股票板", stock.Title)
 }
