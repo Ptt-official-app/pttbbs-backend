@@ -26,6 +26,8 @@ coverage.txt
 
 /apidoc/apidoc.egg-info
 /apidoc/__pycache__
+/docker/docker_compose.env
+/docker/docker-compose.yaml
 /docker/docker-compose.yaml.me
 /docker/docker_compose.env.me
 /docs/config/00-config-production.go.template.me

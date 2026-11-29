@@ -9,7 +9,7 @@ x-logging: &default-logging
 
 services:
   go-pttbbs:
-    image: pttofficialapps/go-pttbbs:v0.26.10
+    image: pttofficialapps/go-pttbbs:v0.26.12
     ports:
       - "127.0.0.1:8888:8888"
       - "127.0.0.1:48763:48763"
@@ -21,7 +21,7 @@ services:
       - ${ETC}:/etc/go-pttbbs
       - [local absolute directory]:/home/[username]/go-pttbbs
   mongo:
-    image: mongo:8.0.11
+    image: mongodb/mongodb-community-server:8.2.12-ubuntu2204-slim
     restart: always
     volumes:
       - ${MONGO}:/data
@@ -31,10 +31,10 @@ services:
     mem_limit: ${MONGO_MEM}
     mem_reservation: ${MONGO_MEM}
   redis:
-    image: redis:6.0.9-alpine
+    image: redis:8.12.0-trixie
     restart: always
   postfix:
-    image: chhsiao1981/docker-postfix
+    image: chhsiao1981/docker-postfix:v0.2.0
     volumes:
       - ${POSTFIX_MAIN_CF}:/etc/postfix/main.cf
       - ${POSTFIX_MASTER_CF}:/etc/postfix/master.cf
@@ -52,7 +52,7 @@ services:
 
   # https://raw.githubusercontent.com/LemmyNet/lemmy-docs/main/assets/docker-compose.yml
   lemmy:
-    image: docker-lemmy:latest
+    image: dessalines/lemmy:1.0.0-beta.3
     hostname: lemmy
     restart: always
     logging: *default-logging
@@ -70,12 +70,12 @@ services:
     ports:
       - 127.0.0.1:8536:8536
   postgres:
-    image: postgres:18.6-alpine3.24
+    image: postgres:18.7-trixie
     hostname: postgres
     environment:
-      - POSTGRES_USER=SYSOP
-      - POSTGRES_PASSWORD=12345678
-      - POSTGRES_DB=lemmy-dev
+      - POSTGRES_USER=${POSTGRES_USER}
+      - POSTGRES_PASSWORD=${POSTGRES_PASSWORD}
+      - POSTGRES_DB=lemmy
     restart: always
     shm_size: 1g
     volumes:
@@ -86,14 +86,14 @@ services:
     ports:
       - 127.0.0.1:5432:5432
   pictrs:
-    image: asonix/pictrs:0.5.24
+    image: asonix/pictrs:0.5.25
     # this needs to match the pictrs url in lemmy.hjson
     hostname: pictrs
     # we can set options to pictrs like this, here we set max. image size and forced format for conversion
     # entrypoint: /sbin/tini -- /usr/local/bin/pict-rs -p /mnt -m 4 --image-format webp
     environment:
       - PICTRS_OPENTELEMETRY_URL=http://otel:4137
-      - PICTRS__SERVER__API_KEY=12345678
+      - PICTRS__SERVER__API_KEY=${PICTRS_API_KEY}
       - RUST_BACKTRACE=full
       - PICTRS__MEDIA__VIDEO__VIDEO_CODEC=vp9
       - PICTRS__MEDIA__ANIMATION__MAX_WIDTH=256
@@ -108,14 +108,14 @@ services:
     logging: *default-logging
 
   lemmy-ui:
-    image: docker-lemmy-ui:latest
+    image: dessalines/lemmy-ui:1.0.0-beta.3
     ports:
       - 127.0.0.1:1234:1234
     environment:
       - LEMMY_UI_BACKEND_INTERNAL=lemmy:8536
 
   pttbbs-lemmy:
-    image: pttofficialapps/pttbbs-lemmy:v0.1.1
+    image: pttofficialapps/pttbbs-lemmy:v0.1.2
     ports:
       - "127.0.0.1:8537:8537"
     environment:
