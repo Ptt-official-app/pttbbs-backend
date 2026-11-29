@@ -26,7 +26,8 @@ func TestOIDCAuthRequest_SetAuthRequestIsAuth(t *testing.T) {
 	assert.True(t, before.GetAuthTime().IsZero())
 
 	start := time.Now()
-	require.NoError(t, SetAuthRequestIsAuth(authReq.ID, "user"))
+	_, err = SetAuthRequestIsAuth(authReq.ID, "user")
+	require.NoError(t, err)
 
 	after, err := GetOIDCAuthRequestByRequestID(authReq.ID)
 	require.NoError(t, err)
