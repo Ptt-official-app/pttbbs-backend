@@ -3,7 +3,7 @@ module github.com/Ptt-official-app/pttbbs-backend
 go 1.26.11
 
 require (
-	github.com/Ptt-official-app/go-pttbbs v0.26.10
+	github.com/Ptt-official-app/go-pttbbs v0.26.12
 	github.com/appleboy/graceful v1.3.0
 	github.com/gin-contrib/cors v1.7.11
 	github.com/gin-gonic/gin v1.12.0

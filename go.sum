@@ -1,5 +1,5 @@
-github.com/Ptt-official-app/go-pttbbs v0.26.10 h1:FPxO7w7NWe0TiSW66Vxzc791Vi5QqgViIOemF+sNvrg=
-github.com/Ptt-official-app/go-pttbbs v0.26.10/go.mod h1:BeGuwFNROVwLevj8Q4EzVuHetjf/GIXWS0LdqamO72w=
+github.com/Ptt-official-app/go-pttbbs v0.26.12 h1:YvHS/LK8dcMrGYuKol45zeCmpBvwA/8u1ZnNoqdKszQ=
+github.com/Ptt-official-app/go-pttbbs v0.26.12/go.mod h1:zIvmiOZCQDFj7rzlnZ8A1lSxtQ1Eegm5mIbb8EHqPM0=
 github.com/appleboy/com v1.2.0 h1:3jyA+yVofe/uzPHHa7Xrsj7rnDy1sZn/8pYHdzHB3GQ=
 github.com/appleboy/com v1.2.0/go.mod h1:XK2kV+JWz/gkzsDPotNJL+aS6XCy5GNlbiTWGvIhqIU=
 github.com/appleboy/graceful v1.3.0 h1:IU5In15N4z0qkTAVnuKH/KZv3iat5lsS1pbTsDB1LzU=
