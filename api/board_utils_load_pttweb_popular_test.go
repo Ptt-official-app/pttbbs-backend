@@ -62,7 +62,7 @@ func TestTryLoadPttWebPopularBoards_fetchFailureKeepsPopularBoards(t *testing.T)
 	}
 }
 
-// 以下 HTML 依 docs/examples/static/ptt_cc_websites 裡 pttweb 頁面的結構精簡而成。
+// The HTML below is trimmed from the pttweb pages in docs/examples/static/ptt_cc_websites.
 const (
 	testPttWebHotBoardsHTML = `<html><body><div class="b-list-container">
 <div class="b-ent"><a class="board" href="/bbs/Gossiping/index.html">
@@ -85,7 +85,7 @@ const (
 </a></div>
 </div></body></html>`
 
-	// 分類頁面會列出同分類的其他看板，白名單只取指定的那一個。
+	// a class page lists other boards of the class; the white list only takes the named one.
 	testPttWebClass5HTML = `<html><body><div class="b-list-container">
 <div class="b-ent"><a class="board" href="/bbs/Gossiping/index.html">
 	<div class="board-name">Gossiping</div>
@@ -120,7 +120,7 @@ const (
 </script></head><body></body></html>`
 )
 
-// startFakePttWeb 以固定頁面取代 pttweb，沒有列出的路徑回 404。
+// startFakePttWeb replaces pttweb with fixed pages; unknown paths return 404.
 func startFakePttWeb(t *testing.T, pages map[string]string) {
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		page, ok := pages[r.URL.Path]
@@ -150,8 +150,8 @@ func useBrdnameLists(t *testing.T, whiteList map[string]int, blackList map[strin
 	})
 }
 
-// seedKnownPttWebBoard 建立已經有 over18 快取與 Lemmy community 的看板，
-// 讓載入流程不必連到 pttweb 看板首頁（每次會刻意等 10 秒）與 Lemmy。
+// seedKnownPttWebBoard stores a board with a fresh over18 cache and a Lemmy community,
+// so loading it neither fetches the pttweb board index (which sleeps 10s) nor calls Lemmy.
 func seedKnownPttWebBoard(t *testing.T, brdname string, isOver18 bool, lemmyID int, isPopular bool) {
 	nowNanoTS := types.NowNanoTS()
 	board := &schema.BoardSummary{
@@ -250,7 +250,7 @@ func TestTryLoadPttWebPopularBoards_addsWhiteListedBoardFromClassPage(t *testing
 		"/bbs/HotBoards.html": testPttWebHotBoardsHTML,
 		"/cls/5":              testPttWebClass5HTML,
 	})
-	// Gossiping 同時是熱門看板與白名單看板，只應出現一次。
+	// Gossiping is both a hot board and a white-listed board, and must appear only once.
 	useBrdnameLists(t, map[string]int{"Stock": 5, "Gossiping": 5}, map[string]bool{"HatePolitics": true})
 	seedKnownPttWebBoard(t, "Gossiping", true, 101, false)
 	seedKnownPttWebBoard(t, "C_Chat", false, 102, false)

@@ -367,7 +367,7 @@ func Test_checkCooldown_expiredCooldownResetsPosttime(t *testing.T) {
 	defer teardownTest()
 
 	_, _ = DeserializeUserDetailAndUpdateDBForTest(testUserChhsiao123_b, 123456891000000000)
-	// 直接寫入：測試用的使用者資料沒有 posttime_update_nano_ts，UpdateUserPosttime 的條件不會成立。
+	// write directly: the test user has no posttime_update_nano_ts, so the UpdateUserPosttime filter never matches.
 	_, err := schema.User_c.UpdateOneOnly(
 		bson.M{schema.USER_USER_ID_b: "chhsiao123"},
 		bson.M{schema.USER_POSTTIME_b: 3, schema.USER_POSTTIME_UPDATE_NANO_TS_b: 0},

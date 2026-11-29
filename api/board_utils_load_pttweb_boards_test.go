@@ -42,7 +42,7 @@ func Test_loadPttWebBoardsGetIsOver18_cacheHitKeepsTimestamp(t *testing.T) {
 	assert.Equal(t, now, got.UpdateNanoTS)
 }
 
-// 以下兩個測試會實際請求看板首頁，各會因為程式刻意的 10 秒等待而變慢。
+// The following two tests fetch a board index page and each take ~10s because of the intentional sleep after the fetch.
 func TestLoadPttWebBoardsGetIsOver18_detectsOver18RedirectScript(t *testing.T) {
 	setupTest()
 	defer teardownTest()

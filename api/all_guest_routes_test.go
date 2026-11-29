@@ -16,13 +16,13 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
-// 這組測試透過 HTTP 走完 wrapper、參數綁定、handler 與 processResult，
-// 並以 IS_ALL_GUEST 部署的設定執行（initGinAllGuest() 註冊的唯讀路由）。
-// 既有的 handler 測試直接呼叫 handler 函式且不是 all-guest 模式，兩者都測不到。
+// These tests send HTTP requests through the wrapper, binding, handler and processResult,
+// with the IS_ALL_GUEST deployment settings (the read-only routes of initGinAllGuest()).
+// The existing handler tests call the handlers directly and not in all-guest mode, so they cover neither.
 
-// enableAllGuestMode 讓 board-id 與看板存取限制和 all-guest 部署一致：
-// go-pttbbs 的 IS_ALL_GUEST 讓 BBoardID 等於看板名稱（pttweb 載入的看板就是這個形式），
-// 本專案的 IS_ALL_GUEST 讓 toBoardID 只放行熱門、白名單且不在黑名單的看板。
+// enableAllGuestMode makes board ids and the board gate match the all-guest deployment:
+// go-pttbbs IS_ALL_GUEST makes BBoardID the board name (the form written by the pttweb loader),
+// and the backend IS_ALL_GUEST makes toBoardID only allow popular / white-listed, non-black-listed boards.
 func enableAllGuestMode(t *testing.T) {
 	origIsAllGuest, origPttbbsIsAllGuest := types.IS_ALL_GUEST, pttbbstypes.IS_ALL_GUEST
 	origWhiteList, origBlackList := BRDNAME_WHITE_LIST_MAP.Load(), BRDNAME_BLACK_LIST_MAP.Load()
@@ -36,7 +36,7 @@ func enableAllGuestMode(t *testing.T) {
 	})
 }
 
-// seedPttWebBoard 以 pttweb 載入看板時寫入的形式建立看板。
+// seedPttWebBoard stores a board in the form written by the pttweb loader.
 func seedPttWebBoard(t *testing.T, brdname string, title string, nUser int, isPopular bool) {
 	updateNanoTS := types.NowNanoTS()
 	board, err := schema.NewBoardSummaryFromPttWeb(brdname, title, "◎", "嘰哩", nUser, 0, 0, false, updateNanoTS, updateNanoTS)
@@ -63,8 +63,8 @@ func serveAllGuestGET(reqPath string, pattern string, params any, wrapper gin.Ha
 	return w
 }
 
-// contentAsJSON 回傳 content 經過 JSON 編解碼後的樣子，也就是 client 實際收到的內容；
-// 部分 Rune 欄位不會輸出到 JSON，不能直接拿 fixture 比對。
+// contentAsJSON returns content after a JSON round trip, i.e. what the client receives;
+// some Rune fields are not serialized, so the fixture cannot be compared directly.
 func contentAsJSON(t *testing.T, content [][]*types.Rune) (ret [][]*types.Rune) {
 	raw, err := json.Marshal(content)
 	require.NoError(t, err)
@@ -312,7 +312,7 @@ func TestLoadArticleCommentsAllGuestWrapper_listsComments(t *testing.T) {
 	_, _ = DeserializeUserDetailAndUpdateDBForTest(testUserSYSOP_b, 123456890000000000)
 	seedPttWebBoard(t, "WhoAmI", "呵呵，猜猜我是誰！", 10, true)
 	seedWhoAmIPosts(t)
-	// 留言是在讀取文章內容時解析後寫入的。
+	// comments are parsed and stored when the article content is loaded.
 	articlePath := &GetArticleDetailPath{FBoardID: "WhoAmI", FArticleID: "M.1607937174.A.081"}
 	_, statusCode, err := GetArticleDetailAllGuest(testIP, &UserInfo{IsOver18: true}, &GetArticleDetailParams{}, articlePath, nil)
 	require.NoError(t, err)
