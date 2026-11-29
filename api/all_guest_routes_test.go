@@ -304,6 +304,49 @@ func TestGetArticleBlocksAllGuestWrapper_returnsArticleContent(t *testing.T) {
 	assert.Equal(t, bbs.UUserID("guest"), got.TokenUser)
 }
 
+func TestGetArticleBlocksAllGuestWrapper_followsNextIdxToNextPage(t *testing.T) {
+	setupTest()
+	defer teardownTest()
+	enableAllGuestMode(t)
+
+	seedPttWebBoard(t, "WhoAmI", "呵呵，猜猜我是誰！", 10, true)
+	seedWhoAmIPosts(t)
+	// the content of this article spans more than one block.
+	path := "/board/WhoAmI/articleblocks/M.1607202240.A.30D"
+	w := serveAllGuestGET(path, GET_ARTICLE_BLOCKS_R, &GetArticleBlocksParams{Max: 100}, GetArticleBlocksAllGuestWrapper)
+	require.Equal(t, 200, w.Code, w.Body.String())
+	var wholeArticle GetArticleBlocksResult
+	require.NoError(t, json.Unmarshal(w.Body.Bytes(), &wholeArticle))
+
+	w = serveAllGuestGET(path, GET_ARTICLE_BLOCKS_R, &GetArticleBlocksParams{Max: 1}, GetArticleBlocksAllGuestWrapper)
+	require.Equal(t, 200, w.Code, w.Body.String())
+	var firstPage GetArticleBlocksResult
+	require.NoError(t, json.Unmarshal(w.Body.Bytes(), &firstPage))
+	require.NotEmpty(t, firstPage.NextIdx)
+
+	w = serveAllGuestGET(path, GET_ARTICLE_BLOCKS_R, &GetArticleBlocksParams{StartIdx: firstPage.NextIdx, Max: 100}, GetArticleBlocksAllGuestWrapper)
+
+	require.Equal(t, 200, w.Code, w.Body.String())
+	var secondPage GetArticleBlocksResult
+	require.NoError(t, json.Unmarshal(w.Body.Bytes(), &secondPage))
+	assert.Empty(t, secondPage.NextIdx)
+	assert.NotEmpty(t, secondPage.Content)
+	assert.Equal(t, wholeArticle.Content, append(firstPage.Content, secondPage.Content...))
+}
+
+func TestGetArticleBlocksAllGuestWrapper_malformedStartIdxReturns400(t *testing.T) {
+	setupTest()
+	defer teardownTest()
+	enableAllGuestMode(t)
+
+	seedPttWebBoard(t, "WhoAmI", "呵呵，猜猜我是誰！", 10, true)
+	seedWhoAmIPosts(t)
+
+	w := serveAllGuestGET("/board/WhoAmI/articleblocks/M.1608386280.A.BC9", GET_ARTICLE_BLOCKS_R, &GetArticleBlocksParams{StartIdx: "not-an-idx", Max: 1}, GetArticleBlocksAllGuestWrapper)
+
+	assert.Equal(t, 400, w.Code, w.Body.String())
+}
+
 func TestLoadArticleCommentsAllGuestWrapper_listsComments(t *testing.T) {
 	setupTest()
 	defer teardownTest()
