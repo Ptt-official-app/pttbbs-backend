@@ -3,6 +3,11 @@ package cron
 import (
 	"sync"
 	"testing"
+
+	"github.com/Ptt-official-app/go-pttbbs/ptttype"
+	"github.com/Ptt-official-app/pttbbs-backend/schema"
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
 )
 
 func TestLoadFullClassBoards(t *testing.T) {
@@ -90,3 +95,18 @@ func Test_loadFullClassBoards(t *testing.T) {
 	}
 }
 */
+
+func TestLoadFullClassBoards_storesClassBoards(t *testing.T) {
+	setupTest()
+	defer teardownTest()
+
+	err := LoadFullClassBoards()
+
+	require.NoError(t, err)
+	board, err := schema.GetBoardSummary("3_3..........")
+	require.NoError(t, err)
+	require.NotNil(t, board)
+	assert.Equal(t, "3..........", board.Brdname)
+	assert.True(t, board.BrdAttr.HasPerm(ptttype.BRD_GROUPBOARD))
+	assert.Equal(t, "市民廣場     報告  站長  ㄜ！", board.Title)
+}

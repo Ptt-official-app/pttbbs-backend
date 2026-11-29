@@ -4,6 +4,7 @@ import (
 	"github.com/Ptt-official-app/pttbbs-backend/api"
 	"github.com/Ptt-official-app/pttbbs-backend/boardd"
 	"github.com/Ptt-official-app/pttbbs-backend/db"
+	"github.com/Ptt-official-app/pttbbs-backend/mand"
 	"github.com/Ptt-official-app/pttbbs-backend/queue"
 	"github.com/Ptt-official-app/pttbbs-backend/schema"
 	"github.com/Ptt-official-app/pttbbs-backend/types"
@@ -22,6 +23,8 @@ func setupTest() {
 	queue.SetIsTest()
 
 	boardd.SetIsTest()
+
+	mand.SetIsTest()
 
 	api.SetIsTest()
 
@@ -46,6 +49,8 @@ func teardownTest() {
 	defer queue.UnsetIsTest()
 
 	defer boardd.UnsetIsTest()
+
+	defer mand.UnsetIsTest()
 
 	defer api.UnsetIsTest()
 

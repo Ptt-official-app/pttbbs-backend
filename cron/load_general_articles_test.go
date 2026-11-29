@@ -4,9 +4,14 @@ import (
 	"testing"
 
 	"github.com/Ptt-official-app/go-pttbbs/bbs"
+	"github.com/Ptt-official-app/go-pttbbs/ptttype"
 	"github.com/Ptt-official-app/go-pttbbs/testutil"
+	pttbbstypes "github.com/Ptt-official-app/go-pttbbs/types"
+	"github.com/Ptt-official-app/pttbbs-backend/api"
 	"github.com/Ptt-official-app/pttbbs-backend/schema"
 	"github.com/Ptt-official-app/pttbbs-backend/types"
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
 )
 
 func Test_loadGeneralArticlesCorePtt(t *testing.T) {
@@ -126,4 +131,63 @@ func Test_loadBottomArticlesPtt(t *testing.T) {
 			}
 		})
 	}
+}
+
+// seedWhoAmIBoard stores the only board the go-pttbbs / mand mocks have articles for.
+func seedWhoAmIBoard(t *testing.T) {
+	board := &bbs.BoardSummary{
+		Gid:        5,
+		Bid:        10,
+		BBoardID:   "10_WhoAmI",
+		StatAttr:   ptttype.NBRD_BOARD,
+		Brdname:    "WhoAmI",
+		IdxByName:  "WhoAmI",
+		IdxByClass: "vFSt-Q@WhoAmI",
+	}
+	_, err := api.DeserializeBoardsAndUpdateDB([]*bbs.BoardSummary{board}, types.NowNanoTS())
+	require.NoError(t, err)
+}
+
+func TestLoadGeneralArticles_storesArticlesOfEveryPage(t *testing.T) {
+	setupTest()
+	defer teardownTest()
+
+	seedWhoAmIBoard(t)
+
+	err := LoadGeneralArticles()
+
+	require.NoError(t, err)
+	// 1VrooM21 and 19bWBI4Z are on the first page, 19bUG021 is on the last page.
+	for _, articleID := range []bbs.ArticleID{"1VrooM21", "19bWBI4Z", "19bUG021"} {
+		article, err := schema.GetArticleDetailSummary("10_WhoAmI", articleID)
+		require.NoError(t, err)
+		require.NotNil(t, article, articleID)
+		assert.False(t, article.IsDeleted, articleID)
+	}
+}
+
+func TestLoadGeneralArticles_marksArticlesNoLongerOnBoardDeleted(t *testing.T) {
+	setupTest()
+	defer teardownTest()
+
+	seedWhoAmIBoard(t)
+	gone := &bbs.ArticleSummary{
+		BBoardID:   "10_WhoAmI",
+		ArticleID:  "1Gone001",
+		Filename:   "M.1100000000.A.001",
+		CreateTime: pttbbstypes.Time4(1100000000),
+		MTime:      pttbbstypes.Time4(1100000000),
+		Owner:      "SYSOP",
+		Idx:        "1100000000@1Gone001",
+	}
+	_, err := api.DeserializeArticlesAndUpdateDB([]*bbs.ArticleSummary{gone}, types.NowNanoTS(), false)
+	require.NoError(t, err)
+
+	err = LoadGeneralArticles()
+
+	require.NoError(t, err)
+	got, err := schema.GetArticleDetailSummary("10_WhoAmI", "1Gone001")
+	require.NoError(t, err)
+	require.NotNil(t, got)
+	assert.True(t, got.IsDeleted)
 }

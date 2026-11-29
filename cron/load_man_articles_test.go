@@ -6,8 +6,10 @@ import (
 	"time"
 
 	"github.com/Ptt-official-app/pttbbs-backend/mand"
+	"github.com/Ptt-official-app/pttbbs-backend/schema"
 	"github.com/Ptt-official-app/pttbbs-backend/types"
 	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
 	"google.golang.org/grpc"
 )
 
@@ -46,4 +48,18 @@ func Test_loadManArticlesCore_listTimeout(t *testing.T) {
 	case <-time.After(5 * time.Second):
 		t.Fatal("mand.Cli.List has no deadline")
 	}
+}
+
+func TestLoadManArticles_storesManArticlesOfEveryBoard(t *testing.T) {
+	setupTest()
+	defer teardownTest()
+
+	seedWhoAmIBoard(t)
+
+	err := LoadManArticles()
+
+	require.NoError(t, err)
+	got, err := schema.GetManArticleDetailSummaries("10_WhoAmI", "")
+	require.NoError(t, err)
+	assert.Len(t, got, 9)
 }
