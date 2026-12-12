@@ -37,18 +37,12 @@ func RegisterUser(remoteAddr string, user *UserInfo, params any, c *gin.Context)
 		return types.FRONTEND_ERR_URL, 303, err
 	}
 
-	username, err := genUsername(userID)
+	_, err = genUsername(userID)
 	if err != nil {
 		return types.FRONTEND_ERR_URL, 303, err
 	}
 
-	accessToken, refreshToken, _, err := genAccessAndRefreshTokens(c, username, types.WEB_CLIENT_ID, "")
-	if err != nil {
-		return types.FRONTEND_ERR_URL, 303, err
-	}
-
-	// result
-	setTokenToCookie(c, accessToken, refreshToken)
-
-	return types.FRONTEND_INIT_URL, 303, nil
+	// The link in the mail is a GET that anyone can make a browser open,
+	// so it does not log the browser in (login CSRF); the user logs in with the email code.
+	return types.FRONTEND_LOGIN_URL, 303, nil
 }

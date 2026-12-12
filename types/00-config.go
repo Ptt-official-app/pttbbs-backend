@@ -17,7 +17,6 @@ var (
 
 	FRONTEND_PREFIX    = "http://localhost:5173" // frontend-prefix, email
 	FRONTEND_LOGIN_URL = "http://localhost:5173/login"
-	FRONTEND_INIT_URL  = "http://localhost:5173/init"
 	FRONTEND_ERR_URL   = "http://localhost:5173/error"
 
 	API_PREFIX        = "/api" // api-prefix
