@@ -33,6 +33,9 @@ const (
 	RDB_PREFIX_SEPARATOR                             = ":"
 	RDB_PREFIX_2FA                                   = "2fa" + RDB_PREFIX_SEPARATOR
 	RDB_PREFIX_2FA_ATTEMPT                           = "2faattempt" + RDB_PREFIX_SEPARATOR
+	RDB_PREFIX_2FA_ACCOUNT_ATTEMPT                   = "2faaccountattempt" + RDB_PREFIX_SEPARATOR
+	RDB_PREFIX_UNKNOWN_LOGIN_ATTEMPT                 = "unknownloginattempt" + RDB_PREFIX_SEPARATOR
+	RDB_PREFIX_UNKNOWN_LOGIN_ACCOUNT_ATTEMPT         = "unknownloginaccountattempt" + RDB_PREFIX_SEPARATOR
 	RDB_PREFIX_AUTH_RATE_LIMIT                       = "authratelimit" + RDB_PREFIX_SEPARATOR
 	RDB_PREFIX_EMAIL                                 = "email" + RDB_PREFIX_SEPARATOR
 	RDB_PREFIX_LOCK                                  = "lock" + RDB_PREFIX_SEPARATOR

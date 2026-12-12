@@ -10,6 +10,7 @@ import (
 
 	pttbbsapi "github.com/Ptt-official-app/go-pttbbs/api"
 	"github.com/Ptt-official-app/go-pttbbs/bbs"
+	"github.com/Ptt-official-app/pttbbs-backend/db"
 	"github.com/Ptt-official-app/pttbbs-backend/oidcop"
 	"github.com/Ptt-official-app/pttbbs-backend/schema"
 	"github.com/Ptt-official-app/pttbbs-backend/types"
@@ -37,6 +38,14 @@ func gen2FATokenAndSendEmail(userID bbs.UUserID, username string, email string, 
 	}
 
 	err = schema.Set2FA(userID, email, token, expireTS)
+	if errors.Is(err, db.ErrRDBAlreadyExists) {
+		// resend the pending token without extending it.
+		var pending *schema.TwoFactor
+		pending, err = schema.Get2FA(userID)
+		if err == nil {
+			token = pending.Token
+		}
+	}
 	if err != nil {
 		return err
 	}
@@ -62,16 +71,23 @@ func gen2FAToken() (token string, err error) {
 //
 // Every call counts as an attempt (before the token is compared),
 // so concurrent guesses can not bypass the limit.
-// After MAX_2FA_ATTEMPT attempts the token is removed and the user needs to
-// wait until the attempt window expires.
+// Attempts are limited per client ip (MAX_2FA_ATTEMPT) and per account (MAX_2FA_ATTEMPT_PER_ACCOUNT).
+// Reaching a limit only rejects the request and keeps the token,
+// so guessing from other clients can not lock the user out.
 // The token is removed after a successful verification, so it can be used only once.
-func check2FAToken(userID bbs.UUserID, token string) (err error) {
-	attempts, err := schema.Incr2FAAttempt(userID, types.EXPIRE_ATTEMPT_LOGIN_EMAIL_TS_DURATION)
+func check2FAToken(userID bbs.UUserID, clientIP string, token string) (err error) {
+	isOverLimit, err := isOverAttemptLimits(
+		func() (int64, error) {
+			return schema.Incr2FAAttempt(userID, clientIP, types.EXPIRE_ATTEMPT_LOGIN_EMAIL_TS_DURATION)
+		},
+		func() (int64, error) {
+			return schema.Incr2FAAccountAttempt(userID, types.EXPIRE_ATTEMPT_LOGIN_EMAIL_TS_DURATION)
+		},
+	)
 	if err != nil {
 		return err
 	}
-	if attempts > types.MAX_2FA_ATTEMPT {
-		_ = schema.Delete2FA(userID)
+	if isOverLimit {
 		return ErrTooManyAttempts
 	}
 
@@ -88,9 +104,28 @@ func check2FAToken(userID bbs.UUserID, token string) (err error) {
 	if err != nil {
 		return err
 	}
-	_ = schema.Reset2FAAttempt(userID)
+	_ = schema.Reset2FAAttempt(userID, clientIP)
 
 	return nil
+}
+
+// isOverAttemptLimits counts the attempt for the client first, and for the account only
+// if the client is within its limit, so a blocked client can not use up the account limit
+// that the user shares.
+func isOverAttemptLimits(incrClientAttempt func() (int64, error), incrAccountAttempt func() (int64, error)) (isOverLimit bool, err error) {
+	attempts, err := incrClientAttempt()
+	if err != nil {
+		return false, err
+	}
+	if attempts > types.MAX_2FA_ATTEMPT {
+		return true, nil
+	}
+
+	attempts, err = incrAccountAttempt()
+	if err != nil {
+		return false, err
+	}
+	return attempts > types.MAX_2FA_ATTEMPT_PER_ACCOUNT, nil
 }
 
 func genEmailVerificationTokenAndSendEmail(email string, title string, url string, template string) (err error) {
