@@ -120,11 +120,6 @@ func initGinCore() (*gin.Engine, error) {
 
 	initGinCORS(router)
 
-	loginCSRFProtection, err := newLoginCSRFProtection()
-	if err != nil {
-		return nil, err
-	}
-
 	err = oidcop.InitGinRouter(router)
 	if err != nil {
 		return nil, err
@@ -141,10 +136,10 @@ func initGinCore() (*gin.Engine, error) {
 
 	// register/login
 	router.POST(withPrefix(api.REGISTER_CLIENT_R), api.RegisterClientWrapper)
-	router.POST(withPrefix(api.ATTEMPT_REGISTER_USER_R), api.AuthRateLimitByIP, loginCSRFProtection, api.AttemptRegisterUserWrapper)
+	router.POST(withPrefix(api.ATTEMPT_REGISTER_USER_R), api.AuthRateLimitByIP, api.AttemptRegisterUserWrapper)
 	router.GET(withPrefix(api.REGISTER_USER_R), api.AuthRateLimitByIP, api.RegisterUserWrapper)
-	router.POST(withPrefix(api.ATTEMPT_LOGIN_R), api.AuthRateLimitByIP, loginCSRFProtection, api.AttemptLoginWrapper)
-	router.POST(withPrefix(api.LOGIN_R), api.AuthRateLimitByIP, loginCSRFProtection, api.LoginWrapper)
+	router.POST(withPrefix(api.ATTEMPT_LOGIN_R), api.AuthRateLimitByIP, api.AttemptLoginWrapper)
+	router.POST(withPrefix(api.LOGIN_R), api.AuthRateLimitByIP, api.LoginWrapper)
 	router.POST(withPrefix(api.LOGOUT_R), api.LogoutWrapper)
 	router.POST(withPrefix(api.REFRESH_R), api.RefreshWrapper)
 
@@ -230,29 +225,15 @@ func initGinCore() (*gin.Engine, error) {
 	return router, nil
 }
 
-// isAllowAllOrigins: empty ALLOW_ORIGINS means allowing all origins, as documented in the config template.
-func isAllowAllOrigins() bool {
-	return len(types.ALLOW_ORIGINS) == 0 || (len(types.ALLOW_ORIGINS) == 1 && types.ALLOW_ORIGINS[0] == "*")
-}
-
-// newLoginCSRFProtection trusts the origins allowed by CORS.
-// Allowing all origins skips the check, because a frontend on another site
-// (e.g. localhost:5173 in development) could not log in otherwise.
-func newLoginCSRFProtection() (gin.HandlerFunc, error) {
-	if isAllowAllOrigins() {
-		return func(*gin.Context) {}, nil
-	}
-	return api.NewCrossOriginProtection(types.ALLOW_ORIGINS)
-}
-
 func initGinCORS(router *gin.Engine) {
-	allowAllOrigins := isAllowAllOrigins()
+	// empty ALLOW_ORIGINS means allowing all origins, as documented in the config template.
+	isAllowAllOrigins := len(types.ALLOW_ORIGINS) == 0 || (len(types.ALLOW_ORIGINS) == 1 && types.ALLOW_ORIGINS[0] == "*")
 	var allowOrigins []string
-	if !allowAllOrigins {
+	if !isAllowAllOrigins {
 		allowOrigins = types.ALLOW_ORIGINS
 	}
 	router.Use(cors.New(cors.Config{
-		AllowAllOrigins:  allowAllOrigins,
+		AllowAllOrigins:  isAllowAllOrigins,
 		AllowOrigins:     allowOrigins,
 		AllowMethods:     []string{"GET", "POST", "OPTIONS"},
 		AllowHeaders:     []string{"x-csrftoken", "Content-Type", "Authorization", "Content-Length", "Origin"},
