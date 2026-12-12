@@ -29,7 +29,7 @@ func Test_calcEditDistance(t *testing.T) {
 		{MD5: "s"},
 	}
 
-	scoreMat0 := [][]int{
+	scoreMat0 := [][]int32{
 		//  r  o  s
 		{0, 1, 2, 3}, //
 		{1, 2, 3, 4}, // h
@@ -54,7 +54,7 @@ func Test_calcEditDistance(t *testing.T) {
 		{MD5: "c"},
 	}
 
-	scoreMat1 := [][]int{
+	scoreMat1 := [][]int32{
 		//  b  c
 		{0, 1, 2}, //
 		{1, 2, 3}, // a
@@ -84,7 +84,7 @@ func Test_calcEditDistance(t *testing.T) {
 		{MD5: "c"},
 	}
 
-	scoreMat2 := [][]int{
+	scoreMat2 := [][]int32{
 		//  b  e  a, c
 		{0, 1, 2, 3, 4}, //
 		{1, 2, 3, 2, 3}, // a
@@ -103,7 +103,7 @@ func Test_calcEditDistance(t *testing.T) {
 	tests := []struct {
 		name             string
 		args             args
-		expectedScoreMat [][]int
+		expectedScoreMat [][]int32
 	}{
 		// TODO: Add test cases.
 		{
@@ -135,7 +135,7 @@ func Test_calcEditDistanceBacktracking(t *testing.T) {
 	setupTest()
 	defer teardownTest()
 
-	scoreMat0 := [][]int{
+	scoreMat0 := [][]int32{
 		//  r  o  s
 		{0, 1, 2, 3}, //
 		{1, 2, 3, 4}, // h
@@ -207,7 +207,7 @@ func Test_calcEditDistanceBacktracking(t *testing.T) {
 		{MD5: "c"},
 	}
 
-	scoreMat1 := [][]int{
+	scoreMat1 := [][]int32{
 		//  b  c
 		{0, 1, 2}, //
 		{1, 2, 3}, // a
@@ -270,7 +270,7 @@ func Test_calcEditDistanceBacktracking(t *testing.T) {
 		{MD5: "c"},
 	}
 
-	scoreMat2 := [][]int{
+	scoreMat2 := [][]int32{
 		//  b  e  a, c
 		{0, 1, 2, 3, 4}, //
 		{1, 2, 3, 2, 3}, // a
@@ -326,7 +326,7 @@ func Test_calcEditDistanceBacktracking(t *testing.T) {
 	}
 
 	type args struct {
-		scoreMat       [][]int
+		scoreMat       [][]int32
 		comments       []*schema.Comment
 		allCommentMD5s []*schema.CommentMD5
 	}
