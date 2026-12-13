@@ -9,7 +9,7 @@ x-logging: &default-logging
 
 services:
   go-pttbbs:
-    image: pttofficialapps/go-pttbbs:v0.26.12
+    image: pttofficialapps/go-pttbbs:v0.26.13
     ports:
       - "127.0.0.1:8888:8888"
       - "127.0.0.1:48763:48763"
@@ -21,7 +21,7 @@ services:
       - ${ETC}:/etc/go-pttbbs
       - [local absolute directory]:/home/[username]/go-pttbbs
   mongo:
-    image: mongodb/mongodb-community-server:8.2.12-ubuntu2204-slim
+    image: mongodb/mongodb-community-server:8.3.17-ubuntu2204-slim
     restart: always
     volumes:
       - ${MONGO}:/data
@@ -39,7 +39,7 @@ services:
       - ${POSTFIX_MAIN_CF}:/etc/postfix/main.cf
       - ${POSTFIX_MASTER_CF}:/etc/postfix/master.cf
   pttbbs-backend:
-    image: pttofficialapps/pttbbs-backend:v0.45.3
+    image: pttofficialapps/pttbbs-backend:v0.45.4
     ports:
       - "127.0.0.1:3457:3457"
       - "127.0.0.1:[local-port]:[docker-port]"
