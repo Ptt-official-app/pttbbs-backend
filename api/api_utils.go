@@ -151,7 +151,7 @@ func processCSRFContent(filename string, cacheControlMaxAge int, c *gin.Context)
 			processResult(c, nil, 500, err, "")
 			return
 		}
-		setCookie(c, types.CSRF_TOKEN, csrfToken, types.CSRF_TOKEN_TS_DURATION, true, types.CSRF_COOKIE_DOMAIN)
+		setCookie(c, types.CSRF_TOKEN, csrfToken, types.CSRF_TOKEN_TS_DURATION, true)
 	}
 	content = strings.Replace(content, "__CSRFTOKEN__", csrfToken, 1)
 
@@ -161,29 +161,21 @@ func processCSRFContent(filename string, cacheControlMaxAge int, c *gin.Context)
 	processStringResult(c, content, mimeType)
 }
 
-func setCookie(c *gin.Context, name string, value string, expireDuration time.Duration, isHTTPOnly bool, cookieDomain string) {
+func setCookie(c *gin.Context, name string, value string, expireDuration time.Duration, isHTTPOnly bool) {
 	if c == nil || IsTest {
 		return
 	}
 
-	if cookieDomain == "" {
-		cookieDomain = types.COOKIE_DOMAIN
-	}
-
 	// Lax: browsers do not send the session cookies on cross-site POSTs (e.g. forged logout).
 	c.SetSameSite(http.SameSiteLaxMode)
-	c.SetCookie(name, value, int(expireDuration.Seconds()), "/", cookieDomain, true, isHTTPOnly)
+	c.SetCookie(name, value, int(expireDuration.Seconds()), "/", "", true, isHTTPOnly)
 }
 
-func removeCookie(c *gin.Context, name string, isHTTPOnly bool, cookieDomain string) {
+func removeCookie(c *gin.Context, name string, isHTTPOnly bool) {
 	if c == nil {
 		return
 	}
 
-	if cookieDomain == "" {
-		cookieDomain = types.COOKIE_DOMAIN
-	}
-
 	c.SetSameSite(http.SameSiteLaxMode)
-	c.SetCookie(name, "", -1, "/", cookieDomain, true, isHTTPOnly)
+	c.SetCookie(name, "", -1, "/", "", true, isHTTPOnly)
 }

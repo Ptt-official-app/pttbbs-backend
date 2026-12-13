@@ -368,7 +368,6 @@ func TestLoginOIDCIDComesFromLoginRequest(t *testing.T) {
 	assert.ErrorIs(t, err, ErrInvalidParams)
 }
 
-
 func TestLoginDoesNotRevealAccountExistence(t *testing.T) {
 	setupTest()
 	defer teardownTest()
