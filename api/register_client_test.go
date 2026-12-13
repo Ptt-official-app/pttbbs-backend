@@ -149,6 +149,36 @@ func TestRegisterClientWrapper(t *testing.T) {
 	wg.Wait()
 }
 
+func TestRegisterClient_devModeRejectsNonLocalhost(t *testing.T) {
+	setupTest()
+	defer teardownTest()
+
+	defer schema.Client_c.Drop()
+
+	origServiceMode := types.SERVICE_MODE
+	types.SERVICE_MODE = types.DEV
+	defer func() { types.SERVICE_MODE = origServiceMode }()
+
+	// IsTest allows every remote addr; this test checks the real remote-addr check.
+	IsTest = false
+	defer func() { IsTest = true }()
+
+	user := &UserInfo{UserID: bbs.UUserID("SYSOP")}
+	_, statusCode, err := RegisterClient("203.0.113.1", user, &RegisterClientParams{
+		ClientID:     "test_client_id_dev",
+		ClientType:   types.CLIENT_TYPE_APP,
+		RedirectURIs: []string{"https://evil.example/cb"},
+	}, nil)
+	if statusCode != http.StatusUnauthorized || !errors.Is(err, ErrInvalidRemoteAddr) {
+		t.Errorf("RegisterClient() statusCode = %v, err = %v", statusCode, err)
+	}
+
+	client, _ := schema.GetClient("test_client_id_dev")
+	if client != nil {
+		t.Errorf("RegisterClient() created client from non-localhost: %v", client)
+	}
+}
+
 func TestRegisterClient_existing(t *testing.T) {
 	setupTest()
 	defer teardownTest()

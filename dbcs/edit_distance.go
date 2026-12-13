@@ -104,6 +104,10 @@ func CalcEDBlocks(newComments []*schema.Comment, origComments []*schema.CommentM
 	return edBlocks, nil
 }
 
+// MAX_ED_DP_CELLS caps the full DP matrix (int32, about 16MB).
+// Larger inputs (long threads whose first comment changed) use the linear-space Hirschberg instead of exhausting memory.
+const MAX_ED_DP_CELLS = 4 * 1024 * 1024
+
 // calcEDInfos
 //
 // Comments are append-mostly, so the common prefix is peeled off before the O(N*M) DP.
@@ -125,19 +129,120 @@ func calcEDInfos(newComments []*schema.Comment, origComments []*schema.CommentMD
 
 	switch {
 	case len(newTail) == 0:
-		for _, each := range origTail {
-			edInfos = append(edInfos, NewEDInfoFromDeleteComment(each))
-		}
+		edInfos = appendDeleteEDInfos(edInfos, origTail)
 	case len(origTail) == 0:
-		for _, each := range newTail {
-			edInfos = append(edInfos, NewEDInfoFromAddComment(each))
-		}
+		edInfos = appendAddEDInfos(edInfos, newTail)
+	case len(newTail)*len(origTail) > MAX_ED_DP_CELLS:
+		edInfos = appendLinearSpaceEDInfos(edInfos, newTail, origTail)
 	default:
 		scoreMat := calcEditDistance(newTail, origTail)
 		edInfos = append(edInfos, calcEditDistanceBacktracking(scoreMat, newTail, origTail)...)
 	}
 
 	return edInfos
+}
+
+func appendDeleteEDInfos(edInfos []*EDInfo, origComments []*schema.CommentMD5) []*EDInfo {
+	for _, each := range origComments {
+		edInfos = append(edInfos, NewEDInfoFromDeleteComment(each))
+	}
+	return edInfos
+}
+
+func appendAddEDInfos(edInfos []*EDInfo, newComments []*schema.Comment) []*EDInfo {
+	for _, each := range newComments {
+		edInfos = append(edInfos, NewEDInfoFromAddComment(each))
+	}
+	return edInfos
+}
+
+// appendLinearSpaceEDInfos
+//
+// Hirschberg: the same minimal number of add/delete as the full DP, with O(len(origComments)) memory.
+// Ties may pair different duplicated MD5s than calcEditDistanceBacktracking,
+// which is acceptable since this only runs when the full DP does not fit in MAX_ED_DP_CELLS.
+func appendLinearSpaceEDInfos(edInfos []*EDInfo, newComments []*schema.Comment, origComments []*schema.CommentMD5) []*EDInfo {
+	forward := make([]int32, len(origComments)+1)
+	backward := make([]int32, len(origComments)+1)
+	return appendHirschbergEDInfos(edInfos, newComments, origComments, forward, backward)
+}
+
+// appendHirschbergEDInfos
+//
+// forward / backward are scratch rows with capacity >= len(origComments)+1;
+// they are free to reuse in the recursion once the split is found.
+func appendHirschbergEDInfos(edInfos []*EDInfo, newComments []*schema.Comment, origComments []*schema.CommentMD5, forward []int32, backward []int32) []*EDInfo {
+	switch {
+	case len(newComments) == 0:
+		return appendDeleteEDInfos(edInfos, origComments)
+	case len(origComments) == 0:
+		return appendAddEDInfos(edInfos, newComments)
+	case len(newComments) == 1:
+		return appendSingleNewCommentEDInfos(edInfos, newComments[0], origComments)
+	}
+
+	mid := len(newComments) / 2
+	forward = forward[:len(origComments)+1]
+	backward = backward[:len(origComments)+1]
+	calcLCSForwardRow(newComments[:mid], origComments, forward)
+	calcLCSBackwardRow(newComments[mid:], origComments, backward)
+
+	split := 0
+	for idx := 1; idx <= len(origComments); idx++ {
+		if forward[idx]+backward[idx] > forward[split]+backward[split] {
+			split = idx
+		}
+	}
+
+	edInfos = appendHirschbergEDInfos(edInfos, newComments[:mid], origComments[:split], forward, backward)
+	return appendHirschbergEDInfos(edInfos, newComments[mid:], origComments[split:], forward, backward)
+}
+
+func appendSingleNewCommentEDInfos(edInfos []*EDInfo, newComment *schema.Comment, origComments []*schema.CommentMD5) []*EDInfo {
+	idxSame := slices.IndexFunc(origComments, func(each *schema.CommentMD5) bool { return each.MD5 == newComment.MD5 })
+	if idxSame == -1 {
+		edInfos = appendDeleteEDInfos(edInfos, origComments)
+		return append(edInfos, NewEDInfoFromAddComment(newComment))
+	}
+
+	edInfos = appendDeleteEDInfos(edInfos, origComments[:idxSame])
+	edInfos = append(edInfos, NewEDInfoFromSameComment(newComment, origComments[idxSame]))
+	return appendDeleteEDInfos(edInfos, origComments[idxSame+1:])
+}
+
+// calcLCSForwardRow sets row[j] = LCS(newComments, origComments[:j]).
+func calcLCSForwardRow(newComments []*schema.Comment, origComments []*schema.CommentMD5, row []int32) {
+	clear(row)
+	for _, eachNew := range newComments {
+		var diag int32
+		for idx, eachOrig := range origComments {
+			up := row[idx+1]
+			if eachNew.MD5 == eachOrig.MD5 {
+				row[idx+1] = diag + 1
+			} else if row[idx] > up {
+				row[idx+1] = row[idx]
+			}
+			diag = up
+		}
+	}
+}
+
+// calcLCSBackwardRow sets row[j] = LCS(newComments, origComments[j:]).
+func calcLCSBackwardRow(newComments []*schema.Comment, origComments []*schema.CommentMD5, row []int32) {
+	clear(row)
+	for idxNew := len(newComments) - 1; idxNew >= 0; idxNew-- {
+		eachNew := newComments[idxNew]
+		var diag int32
+		for idx := len(origComments) - 1; idx >= 0; idx-- {
+			down := row[idx]
+			if eachNew.MD5 == origComments[idx].MD5 {
+				row[idx] = diag + 1
+			} else if row[idx+1] > down {
+				row[idx] = row[idx+1]
+			}
+			diag = down
+		}
+	}
 }
 
 // calcEditDistance
@@ -153,7 +258,7 @@ func calcEDInfos(newComments []*schema.Comment, origComments []*schema.CommentMD
 //	e
 //
 // scoreMat[i][j] = min(scoreMat[i-1][j]+1, scoreMat[i][j-1]+1, (if same MD5: scoreMat[i-1][j-1]))
-func calcEditDistance(comments []*schema.Comment, allCommentMD5s []*schema.CommentMD5) (scoreMat [][]int) {
+func calcEditDistance(comments []*schema.Comment, allCommentMD5s []*schema.CommentMD5) (scoreMat [][]int32) {
 	lenNew := len(comments)
 	lenOrig := len(allCommentMD5s)
 
@@ -162,9 +267,9 @@ func calcEditDistance(comments []*schema.Comment, allCommentMD5s []*schema.Comme
 	}
 
 	// init scoreMat
-	scoreMat = make([][]int, lenNew+1)
+	scoreMat = make([][]int32, lenNew+1)
 	for idx := 0; idx <= lenNew; idx++ {
-		scoreMat[idx] = make([]int, lenOrig+1)
+		scoreMat[idx] = make([]int32, lenOrig+1)
 	}
 
 	// 1. init
@@ -203,7 +308,7 @@ func calcEditDistance(comments []*schema.Comment, allCommentMD5s []*schema.Comme
 // # return
 //
 // * edInfos: The back-tracking result.
-func calcEditDistanceBacktracking(scoreMat [][]int, comments []*schema.Comment, allCommentMD5s []*schema.CommentMD5) (edInfos []*EDInfo) {
+func calcEditDistanceBacktracking(scoreMat [][]int32, comments []*schema.Comment, allCommentMD5s []*schema.CommentMD5) (edInfos []*EDInfo) {
 	currentNew := len(scoreMat) - 1
 	currentOrig := len(scoreMat[0]) - 1
 
