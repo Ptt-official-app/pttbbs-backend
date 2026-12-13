@@ -7,9 +7,9 @@ import (
 	"net/http/httptest"
 	"net/url"
 	"reflect"
+	"strconv"
 	"testing"
 
-	"github.com/Ptt-official-app/go-pttbbs/bbs"
 	"github.com/Ptt-official-app/pttbbs-backend/oidcop"
 	"github.com/Ptt-official-app/pttbbs-backend/schema"
 	"github.com/Ptt-official-app/pttbbs-backend/types"
@@ -252,8 +252,8 @@ func TestLoginTokenIsOneTimeAndRateLimited(t *testing.T) {
 		t.Errorf("Login() reuse: statusCode: %v e: %v, want 401 ErrLoginFailed", statusCode, err)
 	}
 
-	// 2. too many wrong attempts invalidates the token, even with a new token.
-	_ = schema.Reset2FAAttempt("SYSOP")
+	// 2. too many wrong attempts blocks the client, even with the right token.
+	_ = schema.Reset2FAAttempt("SYSOP", "localhost")
 	AttemptLogin("127.0.0.1", userInfo, &AttemptLoginParams{Input: "SYSOP"}, nil)
 	token_db, _ = schema.Get2FA("SYSOP")
 	wrongCode := "wrong"
@@ -273,6 +273,110 @@ func TestLoginTokenIsOneTimeAndRateLimited(t *testing.T) {
 	if statusCode, err := login(token_db.Token); statusCode != 429 || !errors.Is(err, ErrTooManyAttempts) {
 		t.Errorf("Login() with new token after too many attempts: statusCode: %v e: %v, want 429", statusCode, err)
 	}
+}
+
+func setupLoginAttemptTest(t *testing.T) (login func(remoteAddr string, code string) (int, error)) {
+	t.Helper()
+
+	_, _ = DeserializeUserDetailAndUpdateDBForTest(testUserSYSOP_b, 123456890000000000)
+	_ = schema.CreateUserEmail("SYSOP", "root@localhost.dev", false, 123456890000000000)
+
+	client := schema.NewClient(types.WEB_CLIENT_ID, types.CLIENT_TYPE_APP, nil, "localhost")
+	_ = schema.UpdateClient(client)
+
+	gin.SetMode(gin.TestMode)
+	w := httptest.NewRecorder()
+	ctx, _ := gin.CreateTestContext(w)
+
+	userInfo := &UserInfo{UserID: "SYSOP", IsOver18: true}
+	return func(remoteAddr string, code string) (int, error) {
+		params := &LoginParams{Input: "SYSOP", VerifyCode: code}
+		_, statusCode, err := Login(remoteAddr, userInfo, params, ctx)
+		return statusCode, err
+	}
+}
+
+func TestLoginAttemptLimitIsPerClient(t *testing.T) {
+	setupTest()
+	defer teardownTest()
+
+	_, err := oidcop.NewProvider()
+	require.NoError(t, err)
+	defer func() {
+		oidcop.PROVIDER = nil
+	}()
+
+	login := setupLoginAttemptTest(t)
+
+	_, _, err = AttemptLogin("127.0.0.1", &UserInfo{UserID: "SYSOP"}, &AttemptLoginParams{Input: "SYSOP"}, nil)
+	require.NoError(t, err)
+	token_db, err := schema.Get2FA("SYSOP")
+	require.NoError(t, err)
+
+	// another client uses up its own attempts.
+	for i := int64(0); i < types.MAX_2FA_ATTEMPT; i++ {
+		statusCode, err := login("203.0.113.1", "wrong")
+		assert.Equal(t, 401, statusCode)
+		assert.ErrorIs(t, err, ErrLoginFailed)
+	}
+	statusCode, err := login("203.0.113.1", token_db.Token)
+	assert.Equal(t, 429, statusCode)
+	assert.ErrorIs(t, err, ErrTooManyAttempts)
+
+	// the user can still log in with the pending code.
+	statusCode, err = login("198.51.100.1", token_db.Token)
+	assert.Equal(t, 200, statusCode)
+	assert.NoError(t, err)
+}
+
+func TestLoginAttemptLimitPerAccountKeepsCode(t *testing.T) {
+	setupTest()
+	defer teardownTest()
+
+	login := setupLoginAttemptTest(t)
+
+	_, _, err := AttemptLogin("127.0.0.1", &UserInfo{UserID: "SYSOP"}, &AttemptLoginParams{Input: "SYSOP"}, nil)
+	require.NoError(t, err)
+	token_db, err := schema.Get2FA("SYSOP")
+	require.NoError(t, err)
+
+	nClients := types.MAX_2FA_ATTEMPT_PER_ACCOUNT / types.MAX_2FA_ATTEMPT
+	for idx := range nClients {
+		remoteAddr := "203.0.113." + strconv.FormatInt(idx+1, 10)
+		for range types.MAX_2FA_ATTEMPT {
+			statusCode, err := login(remoteAddr, "wrong")
+			require.Equal(t, 401, statusCode)
+			require.ErrorIs(t, err, ErrLoginFailed)
+		}
+	}
+
+	statusCode, err := login("198.51.100.1", token_db.Token)
+	assert.Equal(t, 429, statusCode)
+	assert.ErrorIs(t, err, ErrTooManyAttempts)
+
+	got, err := schema.Get2FA("SYSOP")
+	require.NoError(t, err)
+	assert.Equal(t, token_db.Token, got.Token)
+}
+
+func TestAttemptLoginKeepsPendingCode(t *testing.T) {
+	setupTest()
+	defer teardownTest()
+
+	_ = setupLoginAttemptTest(t)
+
+	userInfo := &UserInfo{UserID: "SYSOP"}
+	_, _, err := AttemptLogin("127.0.0.1", userInfo, &AttemptLoginParams{Input: "SYSOP"}, nil)
+	require.NoError(t, err)
+	first, err := schema.Get2FA("SYSOP")
+	require.NoError(t, err)
+
+	_, _, err = AttemptLogin("203.0.113.1", userInfo, &AttemptLoginParams{Input: "SYSOP"}, nil)
+	require.NoError(t, err)
+	second, err := schema.Get2FA("SYSOP")
+	require.NoError(t, err)
+
+	assert.Equal(t, first.Token, second.Token)
 }
 
 func TestLoginOIDCIDComesFromLoginRequest(t *testing.T) {
@@ -307,7 +411,7 @@ func TestLoginOIDCIDComesFromLoginRequest(t *testing.T) {
 	attemptLogin := func(body string) {
 		params := &AttemptLoginParams{}
 		require.NoError(t, json.Unmarshal([]byte(body), params))
-		_ = schema.Reset2FAAttempt("SYSOP")
+		_ = schema.Reset2FAAttempt("SYSOP", "localhost")
 		_, statusCode, err := AttemptLogin("127.0.0.1", userInfo, params, nil)
 		require.NoError(t, err)
 		require.Equal(t, 200, statusCode)
@@ -393,7 +497,7 @@ func TestLoginDoesNotRevealAccountExistence(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			_ = schema.Reset2FAAttempt("SYSOP")
+			_ = schema.Reset2FAAttempt("SYSOP", "localhost")
 			params := &LoginParams{Input: tt.input, VerifyCode: "wrong"}
 			_, statusCode, err := Login("localhost", userInfo, params, ctx)
 			if statusCode != 401 || !errors.Is(err, ErrLoginFailed) {
@@ -403,18 +507,18 @@ func TestLoginDoesNotRevealAccountExistence(t *testing.T) {
 	}
 
 	// the attempt limit applies to unknown and existing accounts alike.
-	for _, tt := range tests {
+	for idx, tt := range tests {
 		t.Run(tt.name+", too many attempts", func(t *testing.T) {
-			_ = schema.Reset2FAAttempt("SYSOP")
-			_ = schema.Reset2FAAttempt(bbs.UUserID(tt.input))
+			// a fresh client ip for each input: the limit is per client ip.
+			remoteAddr := "198.51.100." + strconv.Itoa(idx+1)
 			params := &LoginParams{Input: tt.input, VerifyCode: "wrong"}
 			for i := int64(0); i < types.MAX_2FA_ATTEMPT; i++ {
-				_, statusCode, err := Login("localhost", userInfo, params, ctx)
+				_, statusCode, err := Login(remoteAddr, userInfo, params, ctx)
 				if statusCode != 401 || !errors.Is(err, ErrLoginFailed) {
 					t.Fatalf("Login() attempt %v statusCode: %v e: %v, want 401 ErrLoginFailed", i+1, statusCode, err)
 				}
 			}
-			_, statusCode, err := Login("localhost", userInfo, params, ctx)
+			_, statusCode, err := Login(remoteAddr, userInfo, params, ctx)
 			if statusCode != 429 || !errors.Is(err, ErrTooManyAttempts) {
 				t.Errorf("Login() statusCode: %v e: %v, want 429 ErrTooManyAttempts", statusCode, err)
 			}

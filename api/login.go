@@ -5,7 +5,6 @@ import (
 	"fmt"
 	"time"
 
-	"github.com/Ptt-official-app/go-pttbbs/bbs"
 	"github.com/Ptt-official-app/pttbbs-backend/db"
 	"github.com/Ptt-official-app/pttbbs-backend/oidcop"
 	"github.com/Ptt-official-app/pttbbs-backend/schema"
@@ -103,7 +102,7 @@ func Login(remoteAddr string, user *UserInfo, params any, c *gin.Context) (resul
 	userID, username, _, err := loginInputToUsernameEmail(theParams.Input)
 	if err != nil {
 		logrus.Warnf("api.Login: unable to loginInputToUsernameEmail: input: %v e: %v", theParams.Input, err)
-		if isTooManyUnknownLoginAttempts(theParams.Input) {
+		if isTooManyUnknownLoginAttempts(theParams.Input, remoteAddr) {
 			return nil, 429, ErrTooManyAttempts
 		}
 		return nil, 401, ErrLoginFailed
@@ -118,7 +117,7 @@ func Login(remoteAddr string, user *UserInfo, params any, c *gin.Context) (resul
 		}
 	}
 
-	err = check2FAToken(userID, theParams.VerifyCode)
+	err = check2FAToken(userID, remoteAddr, theParams.VerifyCode)
 	if errors.Is(err, ErrTooManyAttempts) {
 		return nil, 429, err
 	}
@@ -179,13 +178,19 @@ func NewLoginResult(username string, accessToken string, refreshToken string, ex
 }
 
 // isTooManyUnknownLoginAttempts counts a login attempt for an input that
-// matches no account, the same way check2FAToken counts attempts for an
-// existing account, so a 429 after MAX_2FA_ATTEMPT tries does not reveal
-// whether the account exists.
-func isTooManyUnknownLoginAttempts(input string) bool {
-	attempts, err := schema.Incr2FAAttempt(bbs.UUserID(input), types.EXPIRE_ATTEMPT_LOGIN_EMAIL_TS_DURATION)
+// matches no account with the same limits as check2FAToken for an
+// existing account, so a 429 does not reveal whether the account exists.
+func isTooManyUnknownLoginAttempts(input string, clientIP string) bool {
+	isOverLimit, err := isOverAttemptLimits(
+		func() (int64, error) {
+			return schema.IncrUnknownLoginAttempt(input, clientIP, types.EXPIRE_ATTEMPT_LOGIN_EMAIL_TS_DURATION)
+		},
+		func() (int64, error) {
+			return schema.IncrUnknownLoginAccountAttempt(input, types.EXPIRE_ATTEMPT_LOGIN_EMAIL_TS_DURATION)
+		},
+	)
 	if err != nil {
 		return false
 	}
-	return attempts > types.MAX_2FA_ATTEMPT
+	return isOverLimit
 }

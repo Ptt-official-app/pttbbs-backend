@@ -29,7 +29,9 @@ func TestSet2FA(t *testing.T) {
 			args: args{userID: "SYSOP", token: "123456", expireTSDuration: time.Duration(1) * time.Second},
 		},
 		{
-			args: args{userID: "SYSOP", token: "123456", expireTSDuration: time.Duration(1) * time.Second},
+			name:    "pending token is kept",
+			args:    args{userID: "SYSOP", token: "654321", expireTSDuration: time.Duration(1) * time.Second},
+			wantErr: true,
 		},
 		{
 			sleep: time.Duration(5) * time.Second,
@@ -118,7 +120,7 @@ func TestIncr2FAAttempt(t *testing.T) {
 	defer teardownTest()
 
 	for i := int64(1); i <= 3; i++ {
-		got, err := Incr2FAAttempt("SYSOP", time.Duration(10)*time.Second)
+		got, err := Incr2FAAttempt("SYSOP", "127.0.0.1", time.Duration(10)*time.Second)
 		if err != nil {
 			t.Fatalf("Incr2FAAttempt() e: %v", err)
 		}
@@ -129,15 +131,21 @@ func TestIncr2FAAttempt(t *testing.T) {
 
 	// Set2FA does not reset the attempt counter.
 	_ = Set2FA("SYSOP", "test@ptt.test", "123456", time.Duration(10)*time.Second)
-	got, _ := Incr2FAAttempt("SYSOP", time.Duration(10)*time.Second)
+	got, _ := Incr2FAAttempt("SYSOP", "127.0.0.1", time.Duration(10)*time.Second)
 	if got != 4 {
 		t.Errorf("Incr2FAAttempt() after Set2FA = %v, want 4", got)
 	}
 
-	if err := Reset2FAAttempt("SYSOP"); err != nil {
+	// another client ip has its own counter.
+	got, _ = Incr2FAAttempt("SYSOP", "127.0.0.2", time.Duration(10)*time.Second)
+	if got != 1 {
+		t.Errorf("Incr2FAAttempt() from another client ip = %v, want 1", got)
+	}
+
+	if err := Reset2FAAttempt("SYSOP", "127.0.0.1"); err != nil {
 		t.Fatalf("Reset2FAAttempt() e: %v", err)
 	}
-	got, _ = Incr2FAAttempt("SYSOP", time.Duration(10)*time.Second)
+	got, _ = Incr2FAAttempt("SYSOP", "127.0.0.1", time.Duration(10)*time.Second)
 	if got != 1 {
 		t.Errorf("Incr2FAAttempt() after reset = %v, want 1", got)
 	}

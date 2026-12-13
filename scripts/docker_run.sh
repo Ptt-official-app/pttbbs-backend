@@ -6,4 +6,5 @@ project=`basename \`pwd\``
 docker container stop ${project}
 docker container rm ${project}
 
-docker run -itd --name ${project} -p 3457:3457 ${project}:${branch}
+# only reachable from the host (through the reverse proxy): TRUSTED_PROXIES in the docker config trusts the docker networks.
+docker run -itd --name ${project} -p 127.0.0.1:3457:3457 ${project}:${branch}

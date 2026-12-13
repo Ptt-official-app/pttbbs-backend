@@ -42,7 +42,7 @@ func TestRegisterUser(t *testing.T) {
 
 	expectedDB0 := []*schema.AccessToken{{UserID: "SYSOP"}}
 
-	expected0 := types.FRONTEND_INIT_URL
+	expected0 := types.FRONTEND_LOGIN_URL
 
 	gin.SetMode(gin.TestMode)
 	w := httptest.NewRecorder()

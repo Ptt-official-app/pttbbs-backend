@@ -17,7 +17,6 @@ var (
 
 	FRONTEND_PREFIX    = "http://localhost:5173" // frontend-prefix, email
 	FRONTEND_LOGIN_URL = "http://localhost:5173/login"
-	FRONTEND_INIT_URL  = "http://localhost:5173/init"
 	FRONTEND_ERR_URL   = "http://localhost:5173/error"
 
 	API_PREFIX        = "/api" // api-prefix
@@ -114,7 +113,9 @@ var (
 	IS_2FA                         = true
 	MAX_2FA_TOKEN            int64 = 1000000
 	MAX_2FA_TOKEN_STR_PROMPT       = "%06d"
-	MAX_2FA_ATTEMPT          int64 = 5 // max verification attempts per user within EXPIRE_ATTEMPT_LOGIN_EMAIL_TS
+	MAX_2FA_ATTEMPT          int64 = 5 // max verification attempts per user per client ip within EXPIRE_ATTEMPT_LOGIN_EMAIL_TS
+	// max verification attempts per user from all client ips within EXPIRE_ATTEMPT_LOGIN_EMAIL_TS.
+	MAX_2FA_ATTEMPT_PER_ACCOUNT int64 = 30
 
 	// max requests per client ip to the login / register apis within AUTH_RATE_LIMIT_WINDOW_TS_DURATION.
 	AUTH_RATE_LIMIT_PER_IP             int64 = 30
