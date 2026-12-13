@@ -7,6 +7,8 @@ from .routers import account, admin, community, misc, post, site, todo, user, zk
 
 _V1_PREFIX = '/api/v1'
 
+_V1_ZK_PREFIX = '/api/v1/zk'
+
 _V4_PREFIX = '/api/v4'
 
 
@@ -53,7 +55,11 @@ app.include_router(
 
 app.include_router(
     zk.router,
-    prefix=_V1_PREFIX
+    prefix=_V1_ZK_PREFIX
+)
+
+app.include_router(
+    zk.router,
 )
 
 app.include_router(

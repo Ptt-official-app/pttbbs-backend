@@ -26,6 +26,14 @@ func withPrefix(path string) string {
 	return types.API_PREFIX + path
 }
 
+func withV1Prefix(path string) string {
+	return types.API_PREFIX + "/v1" + path
+}
+
+func withV1ZKPrefix(path string) string {
+	return types.API_PREFIX + "/v1/zk" + path
+}
+
 func initGin() (*gin.Engine, error) {
 	if types.IS_ALL_GUEST {
 		return initGinAllGuest()
@@ -131,8 +139,12 @@ func initGinCore() (*gin.Engine, error) {
 	// index
 	router.GET(withPrefix(api.INDEX_R), api.IndexWrapper)
 
+	router.GET(withV1Prefix(api.INDEX_R), api.IndexWrapper)
+
 	// router.GET(withPrefix(api.GET_USER_VISIT_COUNT_R), api.GetUserVisitCountWrapper)
 	router.GET(withPrefix(api.GET_VERSION_R), api.GetVersionWrapper)
+
+	router.GET(withV1Prefix(api.GET_VERSION_R), api.GetVersionWrapper)
 
 	// register/login
 	router.POST(withPrefix(api.REGISTER_CLIENT_R), api.RegisterClientWrapper)
@@ -142,6 +154,14 @@ func initGinCore() (*gin.Engine, error) {
 	router.POST(withPrefix(api.LOGIN_R), api.AuthRateLimitByIP, api.LoginWrapper)
 	router.POST(withPrefix(api.LOGOUT_R), api.LogoutWrapper)
 	router.POST(withPrefix(api.REFRESH_R), api.RefreshWrapper)
+
+	router.POST(withV1Prefix(api.REGISTER_CLIENT_R), api.RegisterClientWrapper)
+	router.POST(withV1Prefix(api.ATTEMPT_REGISTER_USER_R), api.AuthRateLimitByIP, api.AttemptRegisterUserWrapper)
+	router.GET(withV1Prefix(api.REGISTER_USER_R), api.AuthRateLimitByIP, api.RegisterUserWrapper)
+	router.POST(withV1Prefix(api.ATTEMPT_LOGIN_R), api.AuthRateLimitByIP, api.AttemptLoginWrapper)
+	router.POST(withV1Prefix(api.LOGIN_R), api.AuthRateLimitByIP, api.LoginWrapper)
+	router.POST(withV1Prefix(api.LOGOUT_R), api.LogoutWrapper)
+	router.POST(withV1Prefix(api.REFRESH_R), api.RefreshWrapper)
 
 	// board
 	router.GET(withPrefix(api.LOAD_POPULAR_BOARDS_R), api.LoadPopularBoardsAllGuestWrapper)
@@ -162,11 +182,31 @@ func initGinCore() (*gin.Engine, error) {
 
 	router.POST(withPrefix(api.CREATE_BOARD_R), api.CreateBoardWrapper)
 
+	router.GET(withV1Prefix(api.LOAD_POPULAR_BOARDS_R), api.LoadPopularBoardsAllGuestWrapper)
+	router.GET(withV1Prefix(api.GET_BOARD_DETAIL_R), api.GetBoardDetailAllGuestWrapper)
+	router.GET(withV1Prefix(api.GET_BOARD_SUMMARY_R), api.GetBoardSummaryAllGuestWrapper)
+
+	router.GET(withV1Prefix(api.REFRESH_BRDNAME_WHITE_LIST_MAP_R), api.RefreshBrdnameWhiteListMapAllGuestWrapper)
+
+	router.GET(withV1Prefix(api.REFRESH_BRDNAME_BLACK_LIST_MAP_R), api.RefreshBrdnameBlackListMapAllGuestWrapper)
+
+	router.GET(withV1Prefix(api.LOAD_GENERAL_BOARDS_R), api.LoadGeneralBoardsWrapper)
+
+	router.GET(withV1Prefix(api.LOAD_AUTO_COMPLETE_BOARDS_R), api.LoadAutoCompleteBoardsWrapper)
+	router.GET(withV1Prefix(api.LOAD_CLASS_BOARDS_R), api.LoadClassBoardsWrapper)
+
+	router.POST(withV1Prefix(api.CREATE_BOARD_R), api.CreateBoardWrapper)
+
 	// article
 	router.GET(withPrefix(api.LOAD_GENERAL_ARTICLES_R), api.LoadGeneralArticlesAllGuestWrapper)
 	router.GET(withPrefix(api.LOAD_BOTTOM_ARTICLES_R), api.LoadBottomArticlesAllGuestWrapper)
 	router.GET(withPrefix(api.GET_ARTICLE_R), api.GetArticleDetailAllGuestWrapper)
 	router.GET(withPrefix(api.GET_ARTICLE_BLOCKS_R), api.GetArticleBlocksAllGuestWrapper)
+
+	router.GET(withV1Prefix(api.LOAD_GENERAL_ARTICLES_R), api.LoadGeneralArticlesAllGuestWrapper)
+	router.GET(withV1Prefix(api.LOAD_BOTTOM_ARTICLES_R), api.LoadBottomArticlesAllGuestWrapper)
+	router.GET(withV1Prefix(api.GET_ARTICLE_R), api.GetArticleDetailAllGuestWrapper)
+	router.GET(withV1Prefix(api.GET_ARTICLE_BLOCKS_R), api.GetArticleBlocksAllGuestWrapper)
 
 	// router.GET(withPrefix(api.LOAD_GENERAL_ARTICLES_R), api.LoadGeneralArticlesWrapper)
 	// router.GET(withPrefix(api.LOAD_BOTTOM_ARTICLES_R), api.LoadBottomArticlesWrapper)
@@ -182,6 +222,8 @@ func initGinCore() (*gin.Engine, error) {
 
 	// comments
 	router.GET(withPrefix(api.LOAD_ARTICLE_COMMENTS_R), api.LoadArticleCommentsAllGuestWrapper)
+
+	router.GET(withV1Prefix(api.LOAD_ARTICLE_COMMENTS_R), api.LoadArticleCommentsAllGuestWrapper)
 
 	// router.GET(withPrefix(api.LOAD_ARTICLE_COMMENTS_R), api.LoadArticleCommentsWrapper)
 	// router.GET(withPrefix(api.LOAD_USER_COMMENTS_R), api.LoadUserCommentsWrapper)
@@ -203,6 +245,11 @@ func initGinCore() (*gin.Engine, error) {
 	// router.POST(withPrefix(api.ATTEMPT_SET_ID_EMAIL_R), api.AttemptSetIDEmailWrapper)
 	// router.POST(withPrefix(api.SET_ID_EMAIL_R), api.SetIDEmailWrapper)
 	router.GET(withPrefix(api.GET_USERNAME_R), api.GetUsernameWrapper)
+
+	router.GET(withV1Prefix(api.GET_MY_USER_INFO_R), api.GetMyUserInfoWrapper)
+	router.GET(withV1Prefix(api.GET_USER_INFO_R), api.GetUserInfoWrapper)
+	router.GET(withV1Prefix(api.GET_USERNAME_R), api.GetUsernameWrapper)
+
 	// router.POST(withPrefix(api.ADD_FAVORITE_BOARD_R), api.AddFavoriteBoardWrapper)
 	// router.POST(withPrefix(api.ADD_FAVORITE_FOLDER_R), api.AddFavoriteFolderWrapper)
 	// router.POST(withPrefix(api.ADD_FAVORITE_LINE_R), api.AddFavoriteLineWrapper)
@@ -218,6 +265,13 @@ func initGinCore() (*gin.Engine, error) {
 	router.GET(api.ZK_ISSUER_CERT_STATUS_R, api.ZKProxyWrapper(zkProxy))
 
 	router.POST(api.ZK_LINK_VERIFY_R, api.ZKProxyWrapper(zkLinkVerifyProxy))
+
+	router.POST(withV1ZKPrefix(api.ZK_CREATE_CHALLENGE_R), api.ZKProxyWrapper(zkProxy))
+	router.GET(withV1ZKPrefix(api.ZK_GET_CHALLENGE_R), api.ZKProxyWrapper(zkProxy))
+	router.GET(withV1ZKPrefix(api.ZK_SMT_ROOT_STATUS_R), api.ZKProxyWrapper(zkProxy))
+	router.GET(withV1ZKPrefix(api.ZK_ISSUER_CERT_STATUS_R), api.ZKProxyWrapper(zkProxy))
+
+	router.POST(withV1ZKPrefix(api.ZK_LINK_VERIFY_R), api.ZKProxyWrapper(zkLinkVerifyProxy))
 
 	// static
 	initGinStatic(router)
