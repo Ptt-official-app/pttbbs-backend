@@ -21,13 +21,13 @@ import (
 )
 
 func setTokenToCookie(c *gin.Context, accessToken string, refreshToken string) {
-	setCookie(c, types.ACCESS_TOKEN_NAME, accessToken, types.ACCESS_TOKEN_EXPIRE_TS_DURATION, true, "")
-	setCookie(c, types.REFRESH_TOKEN_NAME, refreshToken, types.REFRESH_TOKEN_EXPIRE_TS_DURATION, true, "")
+	setCookie(c, types.ACCESS_TOKEN_NAME, accessToken, types.ACCESS_TOKEN_EXPIRE_TS_DURATION, true)
+	setCookie(c, types.REFRESH_TOKEN_NAME, refreshToken, types.REFRESH_TOKEN_EXPIRE_TS_DURATION, true)
 }
 
 func removeTokenFromCookie(c *gin.Context) {
-	removeCookie(c, types.ACCESS_TOKEN_NAME, true, "")
-	removeCookie(c, types.REFRESH_TOKEN_NAME, true, "")
+	removeCookie(c, types.ACCESS_TOKEN_NAME, true)
+	removeCookie(c, types.REFRESH_TOKEN_NAME, true)
 }
 
 func gen2FATokenAndSendEmail(userID bbs.UUserID, username string, email string, title string, template string, expireTS time.Duration) (err error) {

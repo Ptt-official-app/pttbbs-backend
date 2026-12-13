@@ -157,8 +157,8 @@ func TestSetCookieSameSiteLax(t *testing.T) {
 
 	w := httptest.NewRecorder()
 	c, _ := gin.CreateTestContext(w)
-	setCookie(c, types.ACCESS_TOKEN_NAME, "test-token", types.ACCESS_TOKEN_EXPIRE_TS_DURATION, true, "")
-	removeCookie(c, types.REFRESH_TOKEN_NAME, true, "")
+	setCookie(c, types.ACCESS_TOKEN_NAME, "test-token", types.ACCESS_TOKEN_EXPIRE_TS_DURATION, true)
+	removeCookie(c, types.REFRESH_TOKEN_NAME, true)
 
 	cookies := w.Result().Cookies()
 	if len(cookies) != 2 {

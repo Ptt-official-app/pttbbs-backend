@@ -50,14 +50,12 @@ var (
 	TRUSTED_PROXIES      = []string{"127.0.0.1", "::1"} // only these peers may set X-Forwarded-For
 	IS_ALLOW_CROSSDOMAIN = true
 
-	COOKIE_DOMAIN       = "localhost"
 	TOKEN_COOKIE_SUFFIX = ""
 
 	CSRF_SECRET            = []byte("test_csrf_secret")
 	CSRF_TOKEN             = "csrftoken"
 	CSRF_TOKEN_TS          = 3600 // csrf-token expires in 1 hour.
 	CSRF_TOKEN_TS_DURATION = time.Duration(CSRF_TOKEN_TS) * time.Second
-	CSRF_COOKIE_DOMAIN     = "localhost"
 
 	ACCESS_TOKEN_NAME               = "token" // access-token-name in cookie
 	ACCESS_TOKEN_EXPIRE_TS          = 86400
