@@ -9,7 +9,7 @@ require (
 	github.com/gin-gonic/gin v1.12.0
 	github.com/go-jose/go-jose/v4 v4.1.9
 	github.com/go-redis/redis/v8 v8.11.5
-	github.com/go-viper/encoding/ini v0.1.1
+	github.com/go-viper/encoding/ini v0.2.0
 	github.com/golang-jwt/jwt/v5 v5.4.0
 	github.com/golang-queue/queue v0.6.2
 	github.com/google/go-querystring v1.2.0
@@ -95,7 +95,7 @@ require (
 	golang.org/x/sync v0.25.0 // indirect
 	golang.org/x/sys v0.50.0 // indirect
 	google.golang.org/genproto/googleapis/rpc v0.0.0-20261026165753-2ffab32bce7e // indirect
-	gopkg.in/ini.v1 v1.67.3 // indirect
+	gopkg.in/ini.v1 v1.68.0 // indirect
 )
 
 ignore docs
